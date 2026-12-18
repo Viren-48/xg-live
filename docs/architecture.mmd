@@ -27,7 +27,14 @@ flowchart TB
 
     subgraph RES["④ RESTITUTION"]
         PG[("PostgreSQL<br/>prédictions · indicateurs batch · métriques ML")]
+        DBT["dbt<br/>tables analytics.* + tests de qualité"]
         DASH["Streamlit (bonus)"]
+        PG --> DBT
+        DBT --> PG
+    end
+
+    subgraph ORC["⑤ ORCHESTRATION"]
+        AF["Airflow<br/>DAG : ingest → process → shots → train → dbt"]
     end
 
     SRC -- "rejeu des événements" --> PROD
@@ -37,3 +44,5 @@ flowchart TB
     DRV -- "xG des tirs" --> KAFKA
     DRV -- "prédictions + indicateurs" --> PG
     KAFKA -- "xG en direct" --> DASH
+    AF -. "spark-submit (4 jobs batch)" .-> DRV
+    AF -. "dbt run / dbt test" .-> DBT

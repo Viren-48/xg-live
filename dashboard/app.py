@@ -2,6 +2,7 @@
 
 - « Match en direct » : lit les topics Kafka produits par le streaming (tirs + cumuls par équipe).
 - « Modèle » : lit les résultats du batch (metrics.json, test_predictions.parquet) sur le volume /serving.
+- « Vue d'ensemble » et « Analytique (dbt) » : lisent PostgreSQL (dashboard/analytics.py).
 """
 from __future__ import annotations
 
@@ -14,6 +15,7 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
+from dashboard.analytics import dbt_tab, overview_tab
 from dashboard.logic import (
     PITCH_LENGTH,
     PITCH_WIDTH,
@@ -49,6 +51,12 @@ h1, h2, h3 {{ font-family: 'Barlow Condensed', {FONT}; font-weight: 700; letter-
 .board-score {{ font-family: 'Barlow Condensed', {FONT}; font-size: 4.2rem; font-weight: 700; line-height: 1; text-align: center; font-variant-numeric: tabular-nums; }}
 .board-xg {{ font-size: 1.05rem; text-align: center; opacity: .88; font-variant-numeric: tabular-nums; }}
 .board-meta {{ font-size: .9rem; opacity: .75; margin-top: 10px; display: flex; justify-content: space-between; }}
+.kpi-row {{ display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin: 6px 0 22px; }}
+.kpi {{ background: #fff; border-left: 5px solid {PITCH}; border-radius: 6px; padding: 12px 16px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }}
+.kpi-label {{ font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; color: {MUTED}; }}
+.kpi-value {{ font-family: 'Barlow Condensed', {FONT}; font-size: 2.3rem; font-weight: 700; line-height: 1.15; color: {INK}; }}
+.kpi-hint {{ font-size: .8rem; color: {MUTED}; }}
+@media (max-width: 700px) {{ .kpi-row {{ grid-template-columns: repeat(2, 1fr); }} }}
 @media (max-width: 700px) {{ .board-score {{ font-size: 3rem; }} .board-team {{ font-size: 1.3rem; }} }}
 </style>
 """,
@@ -284,8 +292,12 @@ def model_tab() -> None:
 
 
 st.title("xG en direct")
-live, model = st.tabs(["Match en direct", "Modèle"])
+overview, live, model, dbt = st.tabs(["Vue d'ensemble", "Match en direct", "Modèle", "Analytique (dbt)"])
+with overview:
+    overview_tab()
 with live:
     live_tab()
 with model:
     model_tab()
+with dbt:
+    dbt_tab()

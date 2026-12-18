@@ -66,7 +66,9 @@ def main() -> None:
         .select("kafka_ts", "e.*")
     )
 
-    shots = shot_features(events)
+    # Un tir = un id : si un match est rejoué deux fois dans Kafka, il n'est compté qu'une fois.
+    # Les tirs au but de la séance finale (période 5) ne comptent ni dans le score ni dans le xG.
+    shots = shot_features(events).filter(F.col("period") < 5).dropDuplicates(["id"])
     scored_all = (
         model.transform(shots)
         .withColumn("model_xg", vector_to_array("probability")[1])

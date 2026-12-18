@@ -164,13 +164,55 @@ services:
       - serving:/serving
       - ivy:/root/.ivy2
 
+  # ===== Orchestration : Airflow (lance les jobs Spark et dbt) ==================================
+  # Le driver Spark tourne ici (mode client) : les calculs restent sur les workers du cluster.
+  # Évitez de lancer en même temps un `make <job>` : le cluster n'a que 4 cœurs.
+  airflow:
+    build:
+      context: .
+      dockerfile: infra/docker/airflow.Dockerfile
+    image: xg-live-airflow:1.0
+    hostname: airflow
+    entrypoint: ["/app/airflow/entrypoint.sh"]
+    env_file: ./.env
+    environment:
+      SPARK_DRIVER_HOST: airflow      # les workers se reconnectent au driver par ce nom
+      AIRFLOW__CORE__DAGS_FOLDER: /app/airflow/dags
+      AIRFLOW__CORE__LOAD_EXAMPLES: "False"
+      AIRFLOW__CORE__EXECUTOR: SequentialExecutor
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: sqlite:////opt/airflow/airflow.db
+    depends_on:
+      namenode:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      spark-master:
+        condition: service_healthy
+    working_dir: /app
+    ports:
+      - "${AIRFLOW_PORT:-8088}:8080"   # UI Airflow (admin / AIRFLOW_ADMIN_PASSWORD)
+    volumes:
+      - ./:/app
+      - ./data:/data:ro
+      - serving:/serving
+      - ivy:/root/.ivy2
+      - airflow-data:/opt/airflow
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8080/health', timeout=3)\""]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 60s
+
   # ===== Restitution : PostgreSQL + dashboard Streamlit =========================================
   postgres:
     image: postgres:16.4-alpine
     hostname: postgres
     env_file: ./.env   # POSTGRES_DB, POSTGRES_USER, POSTGRES_PASSWORD
     ports:
-      - "5432:5432"
+      - "5433:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -205,3 +247,4 @@ volumes:
   pgdata:     # base PostgreSQL
   serving:    # modèle exporté / métriques partagés Spark -> dashboard
   ivy:        # cache Maven du driver (connecteur Kafka)
+  airflow-data:  # base de métadonnées et journaux d'Airflow

@@ -14,6 +14,8 @@ Source du schéma : [architecture.mmd](architecture.mmd) (Mermaid).
 | 4 | StatsBomb → Kafka | `ingestion/replay.py` rejoue les matchs dans le topic `match-events`. |
 | 5 | Kafka → Spark → Kafka / HDFS / PostgreSQL | `streaming/05_stream_xg.py` charge le modèle au démarrage et prédit l'xG de chaque tir. |
 | 6 | Restitution | PostgreSQL (prédictions, indicateurs batch, métriques ML) ; Streamlit lit Kafka et `/serving`. |
+| 7 | PostgreSQL → dbt → PostgreSQL | `dbt/` lit les tables de restitution et construit le schéma `analytics` (vue de nettoyage + 3 tables), avec 12 tests de qualité. |
+| 8 | Orchestration | Airflow (`airflow/dags/xg_batch_pipeline.py`) lance les 4 jobs batch avec `spark-submit` sur le cluster, puis `dbt run` et `dbt test`. |
 
 ## Ressources (valeurs par défaut de `.env`)
 

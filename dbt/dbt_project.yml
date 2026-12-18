@@ -1,0 +1,16 @@
+name: xg_live
+version: "1.0.0"
+config-version: 2
+profile: xg_live
+
+model-paths: ["models"]
+test-paths: ["tests"]
+target-path: "/tmp/dbt_target"     # hors du dépôt
+log-path: "/tmp/dbt_logs"
+
+models:
+  xg_live:
+    staging:
+      +materialized: view
+    marts:
+      +materialized: table

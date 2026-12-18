@@ -11,11 +11,12 @@ Modèle d'expected goals (xG) entraîné en batch sur StatsBomb Open Data, puis 
 | `namenode` | HDFS : métadonnées (volume `nn-data`) | 9870 |
 | `datanode1`, `datanode2` | HDFS : blocs, **réplication 2** (volumes `dn1-data`, `dn2-data`) | — |
 | `spark-master` | Master du cluster Spark standalone | 8090 (UI), 7077 |
-| `spark-worker-1`, `spark-worker-2` | Workers (2 cœurs, 2 Go chacun, réglable dans `.env`) | 8081, 8082 |
+| `spark-worker-1`, `spark-worker-2` | Workers (2 cœurs, 2 Go chacun, réglable dans `.env`) | 8083, 8082 |
 | `spark` | Driver : lance les jobs (`make <job>`), mode client | 4040 (UI du job) |
 | `kafka` | Broker Kafka (mode KRaft), 3 partitions par topic | 29092 |
-| `postgres` | Base de restitution (volume `pgdata`) | 5432 |
-| `dashboard` | Streamlit (bonus) + producteur de rejeu | 8501 |
+| `postgres` | Base de restitution (volume `pgdata`) | 5433 (5432 est souvent déjà pris par un PostgreSQL local) |
+| `dashboard` | Streamlit (bonus) : 4 onglets (vue d'ensemble, match en direct, modèle, analytique dbt) + producteur de rejeu | 8501 |
+| `airflow` | **Orchestration** : DAG de la chaîne batch + dbt (driver Spark en mode client) | 8088 (UI) |
 
 Tous les jobs Spark s'exécutent sur le cluster (`SPARK_MASTER=spark://spark-master:7077`).
 
@@ -30,6 +31,8 @@ Tous les jobs Spark s'exécutent sur le cluster (`SPARK_MASTER=spark://spark-mas
 | Analytique | Spark SQL + Spark ML | `batch/03_build_shots.py`, `batch/04_train.py` |
 | Streaming (voie chaude) | Kafka → Structured Streaming → modèle chargé au démarrage | `streaming/05_stream_xg.py` |
 | Restitution | PostgreSQL (+ Streamlit en bonus) | `xg/db.py`, `dashboard/app.py` |
+| Transformation SQL (ajout) | dbt : 1 vue + 3 tables dans le schéma `analytics`, 12 tests de qualité | `dbt/` |
+| Orchestration (ajout) | Airflow : DAGs `xg_batch_pipeline` et `xg_dbt_refresh` | `airflow/dags/` |
 
 Les variables du modèle sont calculées par une seule fonction, `xg/features.py`, utilisée à l'identique par le batch et par le streaming.
 
@@ -54,7 +57,26 @@ make replay    # terminal 2 : rejoue les matchs (SPEED=60 par défaut, MATCH=<id
 
 Changer `POSTGRES_PASSWORD` dans `.env` avant `make up` (le fichier `.env` n'est jamais versionné ; `.env.example` sert de modèle). `make help` liste toutes les commandes, `make test` lance les tests unitaires.
 
-Accès : dashboard http://localhost:8501 · HDFS http://localhost:9870 · cluster Spark http://localhost:8090 · base `make psql`.
+Accès : dashboard http://localhost:8501 · HDFS http://localhost:9870 · cluster Spark http://localhost:8090 · Airflow http://localhost:8088 (utilisateur `admin`, mot de passe `AIRFLOW_ADMIN_PASSWORD` du `.env`) · base `make psql`.
+
+## Orchestration (Airflow) et transformation (dbt)
+
+Deux ajouts qui complètent la fiche sans remplacer aucune brique : les jobs Spark tournent toujours sur le cluster, Airflow ne fait que les enchaîner.
+
+```bash
+make dag-run     # lance le DAG xg_batch_pipeline (suivi en direct dans l'UI Airflow)
+make dbt-run     # construit les tables analytics.* à partir des tables de restitution
+make dbt-test    # 12 tests de qualité (unicité, xG entre 0 et 1, valeurs acceptées, ...)
+```
+
+| DAG | Étapes |
+| --- | --- |
+| `xg_batch_pipeline` | `ingest_batch` → `process_events` → `build_shots` → `train_models` → `dbt_run` → `dbt_test` (1 relance automatique par tâche, 1 seul run à la fois) |
+| `xg_dbt_refresh` | `dbt_run` → `dbt_test` (à lancer après `make stream` pour mettre à jour les tables) |
+
+Modèles dbt (schéma `analytics`) : `stg_shot_predictions` (vue de nettoyage), `mart_match_xg` (xG et buts par match et équipe), `mart_player_xg` (classement des joueurs, penalties exclus), `mart_model_comparison` (log loss, AUC, précision, rappel, F1 par modèle). Exemple : `SELECT * FROM analytics.mart_model_comparison;`
+
+⚠️ Ne pas lancer `make batch` et le DAG en même temps : le cluster n'a que 4 cœurs. Airflow consomme environ 1 Go de RAM en plus.
 
 ## Ce que produit chaque étape
 

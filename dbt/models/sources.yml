@@ -1,0 +1,27 @@
+version: 2
+
+# Tables écrites par Spark dans PostgreSQL (schéma public) : dbt les lit, il ne les modifie jamais.
+sources:
+  - name: restitution
+    schema: public
+    tables:
+      - name: shot_predictions
+        description: "Un tir = une ligne, écrit par le job de streaming (xG prédit en direct)."
+        columns:
+          - name: id
+            tests: [unique, not_null]
+          - name: xg
+            tests: [not_null]
+      - name: model_metrics
+        description: "Un modèle (ou la référence StatsBomb) par ligne, écrit par 04_train.py."
+        columns:
+          - name: model
+            tests: [unique, not_null]
+          - name: role
+            tests:
+              - accepted_values:
+                  values: ["candidate", "selected", "reference"]
+      - name: classification_metrics
+        description: "Matrice de confusion, précision, rappel et F1 par modèle et par seuil."
+      - name: batch_competition_summary
+        description: "Indicateurs batch par compétition-saison (03_build_shots.py)."

@@ -18,6 +18,9 @@ if [ -n "${STATSBOMB_REF:-}" ]; then
   git -C "$DEST" checkout --quiet FETCH_HEAD
 fi
 
+# competitions.json est à la racine de data/ : le sparse-checkout ne le récupère pas toujours (selon la version de git)
+git -C "$DEST" show HEAD:data/competitions.json > "$DEST/data/competitions.json"
+
 git -C "$DEST" rev-parse HEAD > "$DEST/../STATSBOMB_COMMIT"
 echo "StatsBomb Open Data @ $(cat "$DEST/../STATSBOMB_COMMIT")"
 echo "Fichiers d'événements : $(find "$DEST/data/events" -name '*.json' | wc -l)"

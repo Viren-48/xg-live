@@ -1,6 +1,6 @@
 pyspark==3.5.3
 numpy>=1.26,<2.0
 pandas>=2.1,<3.0
-pyarrow>=14
+pyarrow>=14,<19   # >=19 exige NumPy 2, incompatible avec numpy<2 (PySpark 3.5)
 pytest>=8
 psycopg2-binary>=2.9,<3.0

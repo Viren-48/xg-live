@@ -1,0 +1,17 @@
+version: 2
+
+models:
+  - name: mart_match_xg
+    description: "xG, buts et tirs par match et par équipe."
+    columns:
+      - name: match_id
+        tests: [not_null]
+      - name: shots
+        tests: [not_null]
+  - name: mart_player_xg
+    description: "Classement des joueurs (buts, xG, efficacité), penalties exclus."
+  - name: mart_model_comparison
+    description: "Comparaison des modèles candidats de la couche ML."
+    columns:
+      - name: model
+        tests: [unique, not_null]
